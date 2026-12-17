@@ -135,6 +135,43 @@
   .warn { color: var(--warn); font-size: .9rem; margin-top: 10px; }
   .warn:empty { display: none; }
 
+  /* Recommendations */
+  .reco { margin-top: 16px; }
+  .reco .lead { color: var(--muted); font-size: .9rem; margin: -4px 0 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .prod {
+    position: relative; display: flex; gap: 12px; align-items: flex-start;
+    padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--input-bg); color: var(--text); text-decoration: none;
+  }
+  .prod:hover { border-color: var(--brand); }
+  .prod.top { border: 2px solid var(--brand); }
+  .prod img {
+    width: 72px; height: 72px; object-fit: contain; flex: 0 0 72px;
+    background: #fff; border-radius: 6px;
+  }
+  .prod .info { min-width: 0; }
+  .prod .info > span { display: block; }
+  .prod .name { font-weight: 700; font-size: .92rem; line-height: 1.3; }
+  .prod .spec { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+  .prod .gets { font-weight: 700; color: var(--brand-text); margin-top: 4px; }
+  .prod .note { font-size: .75rem; color: var(--warn); margin-top: 2px; }
+  .prod .more { font-size: .8rem; color: var(--brand-text); margin-top: 4px; }
+  .badge {
+    position: absolute; top: -10px; right: 10px;
+    background: var(--brand); color: #fff; font-size: .72rem; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em;
+  }
+  .reco details { margin-top: 14px; }
+  .table-wrap { overflow-x: auto; margin-top: 8px; }
+  table.all { width: 100%; border-collapse: collapse; font-size: .85rem; color: var(--text); }
+  table.all th, table.all td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  table.all th:first-child, table.all td:first-child { text-align: left; white-space: normal; min-width: 180px; }
+  table.all th { color: var(--muted); font-weight: 500; }
+  table.all tr.ok td:last-child { color: var(--brand-text); font-weight: 700; }
+  table.all a { text-decoration: none; }
+  table.all a:hover { text-decoration: underline; }
+
   details { margin-top: 20px; color: var(--muted); font-size: .9rem; }
   summary { cursor: pointer; color: var(--text); font-weight: 500; }
   code { font-size: .85rem; }
@@ -279,6 +316,21 @@
     </div>
     <div class="warn" id="r_warn"></div>
   </div>
+
+  <section class="card reco" id="reco" hidden>
+    <h2 id="reco_title">Priporočeni terenski akumulatorji</h2>
+    <p class="lead" id="reco_lead"></p>
+    <div class="cards" id="reco_cards"></div>
+    <details>
+      <summary>Primerjava vseh terenskih akumulatorjev LiPo.si</summary>
+      <div class="table-wrap">
+        <table class="all">
+          <thead><tr><th>Izdelek</th><th>Tip</th><th>Napetost</th><th>Kapaciteta</th><th>Energija</th><th id="all_col">Polnjenj</th></tr></thead>
+          <tbody id="all_rows"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
 
   <details>
     <summary>Kako se izračuna?</summary>
@@ -427,6 +479,7 @@
         [fmt(ah * 1000, 0) + " mAh", "Potrebna nazivna kapaciteta"]
       ]);
       warn(ok, fV, packV);
+      recommend({ m, ok, packWh, packV, packs, eff, fUse, nReq });
       return;
     }
 
@@ -451,6 +504,102 @@
       [fmt(exact, 2), "Natančno število polnjenj"]
     ]);
     warn(ok && unit !== "Wh", fV, packV);
+    recommend({ m, ok, packWh, packV, packs, eff, fUse, current: ok ? charges : 0 });
+  }
+
+  // ---- Field battery recommendations (LiPo.si products) ----
+  const SHOP = "https://www.lipo.si/izdelek/";
+  const IMG = "https://www.lipo.si/wp-content/uploads/";
+  // chem: "lfp" | "liion"; v = nominal V; ah = capacity
+  const PRODUCTS = [
+    { chem: "lfp", name: "LOKITHOR LPS7-3 400A LiFePO₄", v: 12.8, ah: 3,   slug: "lokithor-lps7-3-400a-lifepo4-akumulator", img: "2026/08/lps73.jpg" },
+    { chem: "lfp", name: "LOKITHOR LPS14-5 600A LiFePO₄", v: 12.8, ah: 5,  slug: "lokithor-lps14-5-600a-lifepo4-akumulator", img: "2026/08/lps145.jpg" },
+    { chem: "lfp", name: "LOKITHOR LPS20-8 900A LiFePO₄", v: 12.8, ah: 8,  slug: "lokithor-lps20-8-900a-lifepo4-akumulator", img: "2026/07/8ah.jpg" },
+    { chem: "lfp", name: "LOKITHOR LPS30-14 1500A LiFePO₄", v: 12.8, ah: 14, slug: "lokithor-lps30-14-1500a-lifepo4-akumulator", img: "2026/07/14ah.jpg" },
+    { chem: "lfp", name: "ELERIX LiFePO₄ 19,2 V 10 Ah, XT60", v: 19.2, ah: 10, slug: "elerix-lifepo4-192v-10ah-xt60-xt60", img: "2023/06/Clipboard05-2.jpg" },
+    { chem: "lfp", name: "ELERIX LiFePO₄ 19,2 V 15 Ah 60 A, XT60", v: 19.2, ah: 15, slug: "elerix-lifepo4-192v-15ah-xt60", img: "2023/12/G-EXL156S.jpg" },
+    { chem: "lfp", name: "ELERIX LiFePO₄ 12 V 24 Ah, XT60", v: 12.8, ah: 24, slug: "elerix-lifepo4-12v-24ah-xt60-xt60", img: "2023/06/G-EXL12V24.jpg" },
+    { chem: "lfp", name: "ELERIX LiFePO₄ 12 V 30 Ah, XT60", v: 12.8, ah: 30, slug: "elerix-lifepo4-12v-30ah-xt60-xt60", img: "2023/06/G-EXL12V30.jpg" },
+    { chem: "lfp", name: "ELERIX LiFePO₄ 12 V 30 Ah 3C, XT60", v: 12.8, ah: 30, slug: "elerix-lifepo4-12v-30ah-3c-xt60", img: "2026/10/30ah3c.jpg" },
+    { chem: "lfp", name: "QE100 LiFePO₄ 12 V 100 Ah", v: 12.8, ah: 100, slug: "qe100-12v-100ah", img: "2024/06/qe100_1.jpg" },
+    { chem: "liion", name: "LiPo.si 3S radioamaterski 21700 paket 5600 mAh, XT60", v: 10.8, ah: 5.6, slug: "lipo-si-3s-radioamaterski108v-21700-paket-5800-mah-do-16a-xt60", img: "2025/10/3sradio.jpg" },
+    { chem: "liion", name: "Mikro terenski paket 6S 3 Ah Li-Ion, XT60", v: 21.6, ah: 3, slug: "mikro-terenski-paket-6s-3ah-liion-648wh-xt60", img: "2026/12/6s3ah.jpg" },
+    { chem: "liion", name: "Li-Ion 6S3P 8,6 Ah 21,6 V paket", v: 21.6, ah: 8.6, slug: "liion-6s3p-86-ah-216-v-paket", img: "2024/04/186506s.jpg" },
+    { chem: "liion", name: "Mini terenski paket 6S 9 Ah Li-Ion, XT60", v: 21.6, ah: 9, slug: "mini-terenski-paket-6s-9ah-liion-194wh-xt60", img: "2026/12/9ah.jpg" },
+    { chem: "liion", name: "Midi terenski paket 5S3P 12 Ah Li-Ion, XT60", v: 18, ah: 12, slug: "midi-terenski-paket-5s3p-12ah-liion-216wh-xt60", img: "2026/12/12ah.jpg" },
+    { chem: "liion", name: "LiPo.si ekstremni terenski paket 8S 18 Ah Li-Ion, 2× XT60", v: 28.8, ah: 18, slug: "lipo-si-ekstremni-terenski-paket-8s-18ah-li-ion-5184-wh-2x-xt60", img: "2026/12/5cf50c39-01a1-454f-9950-95bd9574f4c7_removalai_preview.png" }
+  ].map((p) => ({ ...p, wh: p.v * p.ah }));
+  const CHEM = {
+    lfp:   { label: "LiFePO₄", type: "lifepo4", dod: 0.9 },
+    liion: { label: "Li-Ion",  type: "lipo",    dod: 0.8 }
+  };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function recommend(c) {
+    const box = $("reco");
+    if (!c.ok || !(c.packWh > 0)) { box.hidden = true; return; }
+    const type = $("f_type").value;
+    // Use the user's usable % when the product matches the selected field type, else the chemistry default.
+    const rows = PRODUCTS.map((p) => {
+      const dod = CHEM[p.chem].type === type ? c.fUse : CHEM[p.chem].dod;
+      const charges = Math.floor((p.wh * dod * c.eff) / c.packWh + 1e-9);
+      return { ...p, charges, sets: Math.floor(charges / c.packs) };
+    });
+    // Only recommend the chemistry the user picked; show both for lead-acid / custom.
+    const pool = rows
+      .filter((p) => (type === "lipo" ? p.chem === "liion" : type === "lifepo4" ? p.chem === "lfp" : true))
+      .sort((a, b) => a.wh - b.wh || a.charges - b.charges);
+
+    const gets = (p) => c.packs > 1
+      ? `${p.sets}× celoten komplet (${p.charges} ${plural(p.charges, POLNJENJE)})`
+      : `${p.charges} ${plural(p.charges, POLNJENJE)}`;
+
+    let pick = [], title, lead;
+    if (c.m === "size") {
+      title = "Priporočeni terenski akumulatorji";
+      pick = pool.filter((p) => p.sets >= c.nReq).slice(0, 3);
+      if (pick.length) {
+        lead = "Najmanjši akumulatorji iz ponudbe LiPo.si, ki zadostujejo za vaše število polnjenj:";
+      } else {
+        const big = pool[pool.length - 1];
+        const need = big.charges > 0 ? Math.ceil((c.nReq * c.packs) / big.charges) : null;
+        pick = [big];
+        lead = need
+          ? `Noben posamezen akumulator iz ponudbe ne zadostuje – potrebujete ${need} ${plural(need, ["kos", "kosa", "kose", "kosov"])} največjega:`
+          : "Noben akumulator iz ponudbe ne zadostuje za ta izračun.";
+      }
+    } else {
+      title = "Želite več polnjenj?";
+      pick = pool.filter((p) => p.charges > c.current).slice(0, 3);
+      lead = "Terenski akumulatorji LiPo.si, s katerimi napolnite več kot z vašim trenutnim:";
+      if (!pick.length) lead = "Vaš terenski akumulator je večji od vseh v naši ponudbi.";
+    }
+
+    $("reco_title").textContent = title;
+    $("reco_lead").textContent = lead;
+    $("reco_cards").innerHTML = pick.map((p, i) => `
+      <a class="prod${i === 0 && c.m === "size" ? " top" : ""}" href="${SHOP + p.slug}/" target="_blank" rel="noopener">
+        ${i === 0 && c.m === "size" ? '<span class="badge">Priporočamo</span>' : ""}
+        <img src="${IMG + p.img}" alt="" loading="lazy" width="72" height="72">
+        <span class="info">
+          <span class="name">${esc(p.name)}</span>
+          <span class="spec">${CHEM[p.chem].label} · ${fmt(p.v)} V · ${fmt(p.ah, p.ah % 1 ? 1 : 0)} Ah · ${fmt(p.wh, 0)} Wh</span>
+          <span class="gets">≈ ${gets(p)}</span>
+          ${p.v < c.packV ? '<span class="note">Nižja napetost od polnjenega – polnilnik mora dvigovati napetost.</span>' : ""}
+          <span class="more">Na izdelek →</span>
+        </span>
+      </a>`).join("");
+
+    $("all_col").textContent = c.packs > 1 ? "Kompletov" : "Polnjenj";
+    $("all_rows").innerHTML = rows
+      .slice()
+      .sort((a, b) => a.chem.localeCompare(b.chem) || a.wh - b.wh)
+      .map((p) => `<tr class="${c.m === "size" && p.sets >= c.nReq ? "ok" : ""}">
+          <td><a href="${SHOP + p.slug}/" target="_blank" rel="noopener">${esc(p.name)}</a></td>
+          <td>${CHEM[p.chem].label}</td><td>${fmt(p.v)} V</td><td>${fmt(p.ah, p.ah % 1 ? 1 : 0)} Ah</td>
+          <td>${fmt(p.wh, 0)} Wh</td><td>${c.packs > 1 ? p.sets : p.charges}</td></tr>`)
+      .join("");
+    box.hidden = false;
   }
 
   function warn(show, fV, packV) {
